@@ -1,0 +1,39 @@
+name: Réveil Supabase
+
+on:
+  schedule:
+    - cron: "17 4 */3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  reveil:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Lire Supabase et noter la date
+        env:
+          ADRESSE: https://utgtxvyzyabjnjzpcvef.supabase.co/rest/v1/rpc/portail_tuiles_publiques
+          CLE: sb_publishable_ZBLtKsedKuB1MX3b6VusnQ_cXUfxJBx
+          TZ: Europe/Paris
+        run: |
+          resultat="ECHEC"
+          for essai in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 30 -X POST "$ADRESSE" -H "apikey: $CLE" -H "Content-Type: application/json" -d '{}') || true
+            echo "Essai $essai : réponse $code"
+            if [ "$code" = "200" ]; then resultat="OK"; break; fi
+            sleep 20
+          done
+          echo "$(date '+%d/%m/%Y %H:%M') - $resultat" >> registre.txt
+          tail -n 200 registre.txt > registre.tmp
+          mv registre.tmp registre.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add registre.txt
+          git commit -m "Passage du gardien : $resultat"
+          git push
+          [ "$resultat" = "OK" ]
